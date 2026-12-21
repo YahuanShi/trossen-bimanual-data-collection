@@ -60,7 +60,15 @@ Each arm controller has a fixed IP on `192.168.1.x` (set in `collection/config/s
 | follower_right | 192.168.1.4 |
 
 Connect them through a switch (or one NIC each) and give the host a manual address in the same subnet,
-e.g. `192.168.1.10/24` (NetworkManager: IPv4 → Manual). If the arms were re-addressed, find them with
+e.g. `192.168.1.10/24` (NetworkManager: IPv4 → Manual). The arms run no DHCP server, so a port left on
+"Automatic (DHCP)" never gets an address, and `192.168.1.x` traffic then leaves via Wi-Fi (symptom:
+`Failed to connect to the arm controller's TCP server ... within 20 seconds`). Fix, for the wired
+connection the switch is on (`nmcli device` shows it):
+
+```bash
+nmcli connection modify "Wired connection 4" ipv4.method manual ipv4.addresses 192.168.1.22/24 ipv4.never-default yes
+nmcli connection up "Wired connection 4"
+``` If the arms were re-addressed, find them with
 `trossen-arm discover --start 2 --end 10` and update the config. Camera serials are in the same file
 (`realsense-viewer` / `rs-enumerate-devices -s` shows them).
 
