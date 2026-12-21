@@ -31,7 +31,8 @@ Generated and git-ignored: `build/` (recorder), `.deps/` (installed driver), `co
 ## Setup on a new machine (Ubuntu 24.04, x86_64 or aarch64)
 
 ```bash
-git clone git@gitlab.hhi.fraunhofer.de:robot/wn_robotic/trossen-bimanual-data-collection.git
+git clone git@github.com:YahuanShi/trossen-bimanual-data-collection.git
+# or: git clone https://github.com/YahuanShi/trossen-bimanual-data-collection.git
 cd trossen-bimanual-data-collection
 ./setup.sh                  # asks for sudo once for apt; first build takes ~10-20 min
 source ~/.bashrc            # or open a new terminal
