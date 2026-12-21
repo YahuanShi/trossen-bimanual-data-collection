@@ -1,0 +1,13 @@
+[project]
+name = "trossen-bimanual-collection-tools"
+version = "0.1.0"
+description = "Host tools for the bimanual data collection: build CMake, Rerun live viewer, arm CLI"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "cmake==4.1.3",              # system CMake is not required; CMake 4 needs CMAKE_POLICY_VERSION_MINIMUM=3.5
+    "rerun-sdk==0.32.0",         # live viewer; same version as the rerun-cpp SDK built into the recorder
+    "trossen-arm[cli]==1.10.0",  # `trossen-arm discover` etc.; must match the arm firmware (v1.10)
+]
+
+[tool.uv]
+package = false
