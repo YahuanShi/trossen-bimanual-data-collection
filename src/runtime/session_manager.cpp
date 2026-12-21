@@ -98,14 +98,6 @@ void SessionManager::shutdown() {
   stop_episode();
   shutdown_called_ = true;
 
-  // Observers stop here, not at episode boundaries. Producers have already stopped
-  // emitting via stop_episode(), so no in-flight offer() can race.
-  for (auto& obs : observers_) {
-    if (obs) {
-      obs->stop();
-    }
-  }
-
   // Fire pre-shutdown callbacks once, after recording has stopped.
   // Useful for returning hardware to safe positions while post-processing runs.
   if (!shutdown_callbacks_fired_) {
@@ -121,6 +113,15 @@ void SessionManager::shutdown() {
       } catch (const std::exception& e) {
         std::cerr << "Pre-shutdown callback error: " << e.what() << std::endl;
       }
+    }
+  }
+
+  // Stop observers after hardware shutdown. A blocked preview transport can hold
+  // up the observer worker join, so it must not delay stopping teleoperation.
+  // Producers have already stopped emitting via stop_episode().
+  for (auto& obs : observers_) {
+    if (obs) {
+      obs->stop();
     }
   }
 }

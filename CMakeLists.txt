@@ -132,6 +132,12 @@ else()
   message(STATUS "Found Protobuf: ${Protobuf_VERSION}")
 endif()
 
+# pkg-config discovers the library but does not provide the compiler executable.
+find_program(Protobuf_PROTOC_EXECUTABLE NAMES protoc)
+if(NOT Protobuf_PROTOC_EXECUTABLE)
+  message(FATAL_ERROR "protoc is required to generate the SDK's Protobuf sources")
+endif()
+
 # Help CMake find ZLIB and BZip2 (needed by Arrow)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
   set(ZLIB_ROOT /usr/lib/x86_64-linux-gnu)

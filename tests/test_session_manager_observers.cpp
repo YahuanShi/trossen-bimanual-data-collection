@@ -17,6 +17,7 @@
 #include "trossen_sdk/configuration/global_config.hpp"
 #include "trossen_sdk/data/record.hpp"
 #include "trossen_sdk/hw/producer_base.hpp"
+#include "trossen_sdk/hw/teleop/teleop_controller.hpp"
 #include "trossen_sdk/observer/observer_base.hpp"
 #include "trossen_sdk/runtime/session_manager.hpp"
 
@@ -248,6 +249,50 @@ TEST_F(SessionManagerObserversTest, Shutdown_StopsObservers) {
   }
   // Destructor implicitly shuts down again; observer must remain stopped.
   EXPECT_FALSE(obs->is_running());
+}
+
+TEST_F(SessionManagerObserversTest, Shutdown_StopsTeleopBeforeObserverTeardown) {
+  using trossen::hw::teleop::JointSpaceTeleop;
+  using trossen::hw::teleop::TeleopCapable;
+  using trossen::hw::teleop::TeleopController;
+  using trossen::hw::teleop::TeleopTypeIO;
+
+  class Leader : public TeleopCapable {
+    struct IO : JointSpaceTeleop {
+      std::vector<float> read() override { return {0.0f}; }
+      void write(const std::vector<float>&) override {}
+    } io_;
+
+  public:
+    TeleopTypeIO* as_space_io(Space) override { return &io_; }
+    void end_teleop() override { returned_to_rest = true; }
+    bool returned_to_rest{false};
+  };
+
+  class ShutdownObserver : public ObserverBase {
+  public:
+    explicit ShutdownObserver(const Leader& leader) : leader_(leader) {
+      add_subscription("mock/joints", 30.0, [](const std::shared_ptr<RecordBase>&) {});
+    }
+
+  protected:
+    void on_stop() override { EXPECT_TRUE(leader_.returned_to_rest); }
+
+  private:
+    const Leader& leader_;
+  };
+
+  auto leader = std::make_shared<Leader>();
+  auto observer = std::make_shared<ShutdownObserver>(*leader);
+  SessionManager sm;
+  sm.add_teleop(std::make_shared<TeleopController>(leader, nullptr, TeleopController::Config{}));
+  sm.add_observer(observer);
+  sm.add_producer(std::make_shared<MockPolledProducer>(), std::chrono::milliseconds(10));
+
+  ASSERT_TRUE(sm.start_episode());
+  ASSERT_TRUE(observer->is_running());
+  sm.shutdown();
+  EXPECT_FALSE(observer->is_running());
 }
 
 TEST_F(SessionManagerObserversTest, DeadObserver_DoesNotAbortEpisode) {

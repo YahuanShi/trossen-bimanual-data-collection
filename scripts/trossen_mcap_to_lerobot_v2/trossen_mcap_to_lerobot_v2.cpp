@@ -85,7 +85,7 @@ struct ParquetConfig {
   std::string repository_id = "TrossenRoboticsCommunity";  // repo_id in the folder structure
   std::string dataset_id = "mcap_converted_dataset";    // dataset_name in the folder structure
   std::string robot_name = "trossen_solo_ai";
-  std::string task_name = "Pick and Place";
+  std::string task_name;
   std::vector<std::string> leader_streams;
   std::vector<std::string> follower_streams;
   float fps = 30.0f;
@@ -146,13 +146,14 @@ nlohmann::ordered_json compute_episode_stats(const std::filesystem::path& parque
   std::cout << "  Computing stats for episode " << episode_index << "...\n";
 
   // Open the Parquet file and read it into an Arrow Table
-  std::unique_ptr<parquet::ParquetFileReader> parquet_reader =
-      parquet::ParquetFileReader::OpenFile(parquet_path.string(), false);
+  parquet::arrow::FileReaderBuilder builder;
+  auto st = builder.OpenFile(parquet_path.string(), false);
+  if (!st.ok()) {
+    throw std::runtime_error("Failed to open Parquet file: " + st.ToString());
+  }
 
   std::unique_ptr<parquet::arrow::FileReader> arrow_reader;
-  auto st = parquet::arrow::FileReader::Make(arrow::default_memory_pool(),
-                                             std::move(parquet_reader), &arrow_reader);
-
+  st = builder.Build(&arrow_reader);
   if (!st.ok()) {
     throw std::runtime_error("Failed to create FileReader: " + st.ToString());
   }
@@ -272,6 +273,7 @@ nlohmann::ordered_json compute_episode_stats(const std::filesystem::path& parque
 /// @param episode_index Zero-based episode index
 /// @param repository_id HuggingFace-style repository ID for the folder structure
 /// @param dataset_id Dataset name within the repository
+/// @param task_name Task label to write to LeRobot metadata
 /// @param chunk_size Number of episodes per chunk directory
 /// @param global_index_offset In/out parameter tracking the next available
 ///   global row index across episodes. Pass 0 for a fresh conversion; on
@@ -279,7 +281,7 @@ nlohmann::ordered_json compute_episode_stats(const std::filesystem::path& parque
 /// @return 0 on success, non-zero on failure
 int process_mcap_file(const std::string& mcap_file, const std::string& dataset_root_dir,
                       int episode_index, const std::string& repository_id,
-                      const std::string& dataset_id, int chunk_size,
+                      const std::string& dataset_id, const std::string& task_name, int chunk_size,
                       int64_t& global_index_offset);
 
 // ──────────────────────────────────────────────────────────
@@ -482,8 +484,8 @@ int main(int argc, char** argv) {
     std::cout << std::string(70, '=') << "\n";
 
     int result = process_mcap_file(mcap_path.string(), dataset_root_dir, episode_index,
-                                    repository_id, dataset_id, chunk_size,
-                                    global_index_offset);
+                                    repository_id, dataset_id, lerobot_config->task_name,
+                                    chunk_size, global_index_offset);
 
     if (result == 0) {
       successful++;
@@ -610,13 +612,14 @@ int main(int argc, char** argv) {
 
 int process_mcap_file(const std::string& mcap_file, const std::string& dataset_root_dir,
                       int episode_index, const std::string& repository_id,
-                      const std::string& dataset_id, int chunk_size,
+                      const std::string& dataset_id, const std::string& task_name, int chunk_size,
                       int64_t& global_index_offset) {
   ParquetConfig cfg;
   cfg.mcap_file = mcap_file;
   cfg.dataset_root = dataset_root_dir;
   cfg.repository_id = repository_id;
   cfg.dataset_id = dataset_id;
+  cfg.task_name = task_name;
   cfg.chunk_size = chunk_size;
 
   namespace fs = std::filesystem;

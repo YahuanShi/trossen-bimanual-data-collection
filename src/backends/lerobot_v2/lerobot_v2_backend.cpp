@@ -667,16 +667,14 @@ void LeRobotV2Backend::convert_to_videos() const {
 void LeRobotV2Backend::compute_statistics() const {
   fs::path episode_path = data_root_ / format_episode_parquet(episode_index_);
 
-  std::unique_ptr<parquet::ParquetFileReader> parquet_reader =
-      parquet::ParquetFileReader::OpenFile(episode_path, false);
+  parquet::arrow::FileReaderBuilder builder;
+  auto st = builder.OpenFile(episode_path.string(), false);
+  if (!st.ok()) {
+    throw std::runtime_error("Failed to open Parquet file: " + st.ToString());
+  }
 
   std::unique_ptr<parquet::arrow::FileReader> arrow_reader;
-
-  auto st = parquet::arrow::FileReader::Make(
-    arrow::default_memory_pool(),
-    std::move(parquet_reader),
-    &arrow_reader);
-
+  st = builder.Build(&arrow_reader);
   if (!st.ok()) {
       throw std::runtime_error("Failed to create FileReader: " + st.ToString());
   }
